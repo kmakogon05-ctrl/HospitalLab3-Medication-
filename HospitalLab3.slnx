@@ -1,0 +1,4 @@
+<Solution>
+  <Project Path="HospitalApp.Tests/HospitalApp.Tests.csproj" />
+  <Project Path="HospitalApp/HospitalApp.csproj" />
+</Solution>

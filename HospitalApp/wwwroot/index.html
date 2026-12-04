@@ -1,0 +1,799 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Міська клінічна лікарня — Медичний портал</title>
+<style>
+  :root {
+    --primary: #0f766e;
+    --primary-dark: #115e59;
+    --primary-light: #14b8a6;
+    --primary-soft: #ccfbf1;
+    --accent: #0369a1;
+    --accent-light: #0ea5e9;
+    --accent-soft: #e0f2fe;
+    --danger: #be123c;
+    --danger-light: #f43f5e;
+    --danger-soft: #ffe4e6;
+    --warning: #b45309;
+    --warning-soft: #fef3c7;
+    --bg: #eef2f6;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --text-secondary: #475569;
+    --muted: #64748b;
+    --border: #dce4ee;
+    --shadow-sm: 0 2px 6px rgba(15, 23, 42, 0.05);
+    --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08), 0 4px 10px -4px rgba(15, 23, 42, 0.04);
+    --shadow-lg: 0 20px 35px -10px rgba(15, 23, 42, 0.16);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    background:
+      radial-gradient(circle at 10% 0%, rgba(20, 184, 166, 0.09) 0%, transparent 40%),
+      radial-gradient(circle at 90% 10%, rgba(14, 165, 233, 0.09) 0%, transparent 40%),
+      var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 0 0 64px;
+    line-height: 1.55;
+    min-height: 100vh;
+  }
+
+  /* Реалістичний банер клініки з фотографією лікарні */
+  .hero-banner {
+    position: relative;
+    min-height: 290px;
+    background-color: #0f2937;
+    background-image:
+      linear-gradient(115deg, rgba(11, 37, 46, 0.90) 0%, rgba(15, 118, 110, 0.78) 55%, rgba(3, 105, 161, 0.72) 100%),
+      url('https://images.unsplash.com/photo-1586773860418-d37222d8fce3?auto=format&fit=crop&w=1600&q=85');
+    background-size: cover;
+    background-position: center 38%;
+    color: #ffffff;
+    padding: 36px 24px 68px;
+    box-shadow: var(--shadow-lg);
+  }
+
+  .hero-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.14);
+    backdrop-filter: blur(8px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    padding: 6px 14px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+
+  .status-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #34d399;
+    box-shadow: 0 0 0 4px rgba(52, 211, 153, 0.3);
+  }
+
+  h1 {
+    margin: 0 0 8px 0;
+    font-size: clamp(26px, 4vw, 38px);
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.25);
+  }
+
+  .cross-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    background: #ffffff;
+    color: var(--primary);
+    border-radius: 12px;
+    font-size: 28px;
+    font-weight: 900;
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.2);
+    flex-shrink: 0;
+  }
+
+  .hero-subtitle {
+    margin: 0;
+    font-size: 15px;
+    color: rgba(255, 255, 255, 0.88);
+    max-width: 600px;
+  }
+
+  .hero-photo-card {
+    width: 270px;
+    background: rgba(255, 255, 255, 0.12);
+    backdrop-filter: blur(10px);
+    border: 1px solid rgba(255, 255, 255, 0.25);
+    border-radius: 16px;
+    padding: 10px;
+    box-shadow: 0 12px 24px rgba(0, 0, 0, 0.22);
+  }
+
+  .hero-photo-card img {
+    width: 100%;
+    height: 125px;
+    object-fit: cover;
+    border-radius: 10px;
+    display: block;
+  }
+
+  .hero-photo-caption {
+    margin-top: 8px;
+    font-size: 12px;
+    color: rgba(255, 255, 255, 0.92);
+    display: flex;
+    justify-content: space-between;
+    padding: 0 4px;
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: -42px auto 0;
+    padding: 0 20px;
+    position: relative;
+    z-index: 2;
+  }
+
+  /* Панель швидкої статистики */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 26px;
+  }
+
+  .stat-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 16px 20px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .stat-label {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+  }
+
+  .stat-value {
+    font-size: 26px;
+    font-weight: 800;
+    color: var(--text);
+    margin-top: 2px;
+  }
+
+  .stat-pill {
+    padding: 6px 10px;
+    border-radius: 10px;
+    font-size: 12px;
+    font-weight: 700;
+  }
+
+  .pill-teal { background: var(--primary-soft); color: var(--primary-dark); }
+  .pill-blue { background: var(--accent-soft); color: var(--accent); }
+  .pill-amber { background: var(--warning-soft); color: var(--warning); }
+  .pill-rose { background: var(--danger-soft); color: var(--danger); }
+
+  /* Сітка форм */
+  .forms-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+    gap: 22px;
+    align-items: stretch;
+    margin-bottom: 24px;
+  }
+
+  fieldset {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--primary);
+    border-radius: 18px;
+    padding: 22px 24px 24px;
+    margin: 0;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  fieldset:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 16px 32px -8px rgba(15, 23, 42, 0.12);
+  }
+
+  fieldset.hire-card { border-top-color: var(--accent); }
+  fieldset.discharge-card { border-top-color: var(--danger); }
+
+  legend {
+    font-weight: 800;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--primary-dark);
+    background: var(--primary-soft);
+    padding: 6px 14px;
+    border-radius: 999px;
+  }
+
+  fieldset.hire-card legend {
+    color: var(--accent);
+    background: var(--accent-soft);
+  }
+
+  fieldset.discharge-card legend {
+    color: var(--danger);
+    background: var(--danger-soft);
+  }
+
+  .card-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 6px 0 12px;
+  }
+
+  .row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 8px 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #334155;
+  }
+
+  input, select {
+    width: 100%;
+    padding: 10px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    background-color: #f8fafc;
+    color: var(--text);
+    transition: all 0.2s ease;
+  }
+
+  input:hover, select:hover {
+    background-color: #ffffff;
+    border-color: #cbd5e1;
+  }
+
+  input:focus, select:focus {
+    outline: none;
+    background-color: #ffffff;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 4px rgba(20, 184, 166, 0.16);
+  }
+
+  fieldset.hire-card input:focus, fieldset.hire-card select:focus {
+    border-color: var(--accent-light);
+    box-shadow: 0 0 0 4px rgba(14, 165, 233, 0.16);
+  }
+
+  fieldset.discharge-card input:focus {
+    border-color: var(--danger-light);
+    box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.16);
+  }
+
+  button {
+    width: 100%;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 11px;
+    padding: 12px 20px;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    margin-top: auto;
+    padding-top: 12px;
+    box-shadow: 0 6px 15px rgba(15, 118, 110, 0.28);
+    transition: all 0.2s ease;
+  }
+
+  button:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 8px 20px rgba(15, 118, 110, 0.36);
+    filter: brightness(1.04);
+  }
+
+  button:active { transform: translateY(0); }
+
+  #hireBtn {
+    background: linear-gradient(135deg, var(--accent) 0%, var(--accent-light) 100%);
+    box-shadow: 0 6px 15px rgba(3, 105, 161, 0.28);
+  }
+
+  #hireBtn:hover {
+    box-shadow: 0 8px 20px rgba(3, 105, 161, 0.36);
+  }
+
+  #dischargeBtn {
+    background: linear-gradient(135deg, var(--danger) 0%, var(--danger-light) 100%);
+    box-shadow: 0 6px 15px rgba(190, 18, 60, 0.28);
+  }
+
+  #dischargeBtn:hover {
+    box-shadow: 0 8px 20px rgba(190, 18, 60, 0.36);
+  }
+
+  /* Повідомлення системи */
+  #message {
+    white-space: pre-wrap;
+    padding: 16px 20px;
+    border-radius: 14px;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    border-left: 6px solid #10b981;
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 24px;
+    box-shadow: var(--shadow-md);
+    animation: fadeIn 0.25s ease;
+  }
+
+  #message:empty { display: none; }
+
+  #message.error {
+    background: #fff1f2;
+    color: #9f1239;
+    border-color: #fecdd3;
+    border-left-color: var(--danger);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(-6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Секції моніторингу */
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 30px 0 14px;
+  }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 800;
+    color: var(--text);
+    margin: 0;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  h2::before {
+    content: "";
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    box-shadow: 0 0 0 4px var(--primary-soft);
+  }
+
+  #wards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+    gap: 16px;
+  }
+
+  .ward {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--primary);
+    border-radius: 16px;
+    padding: 18px 20px;
+    font-size: 14px;
+    box-shadow: var(--shadow-sm);
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .ward.intensive {
+    border-top-color: var(--danger);
+  }
+
+  .ward:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-md);
+  }
+
+  .ward-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .ward-title {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .ward-badge {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+
+  .ward.intensive .ward-badge {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .ward-patients {
+    color: var(--text-secondary);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .ward-empty {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .two-cols {
+    display: grid;
+    grid-template-columns: 1fr 1.25fr;
+    gap: 20px;
+    align-items: start;
+  }
+
+  @media (max-width: 820px) {
+    .two-cols { grid-template-columns: 1fr; }
+    .hero-photo-card { display: none; }
+  }
+
+  ul {
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 8px 18px;
+    margin: 0;
+    box-shadow: var(--shadow-sm);
+  }
+
+  li {
+    padding: 11px 6px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 14px;
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  li:last-child { border-bottom: none; }
+
+  li::before {
+    content: "";
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--primary-light);
+    flex-shrink: 0;
+  }
+
+  #discharged {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--accent);
+    border-radius: 16px;
+    padding: 18px 22px;
+    margin: 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+    box-shadow: var(--shadow-sm);
+  }
+</style>
+</head>
+<body>
+
+<header class="hero-banner">
+  <div class="hero-inner">
+    <div>
+      <div class="hero-badge">
+        <span class="status-dot"></span>
+        Приймальне відділення • 24/7
+      </div>
+      <h1><span class="cross-icon">+</span><span id="hospitalTitle">Міська лікарня</span></h1>
+      <p class="hero-subtitle">
+        Автоматизована система госпіталізації пацієнтів, розподілу палат інтенсивної терапії та призначення лікування.
+      </p>
+    </div>
+
+    <div class="hero-photo-card">
+      <img
+        src="https://images.unsplash.com/photo-1519494026892-80bbd2d6fd0d?auto=format&fit=crop&w=700&q=80"
+        alt="Сучасний корпус міської лікарні"
+        onerror="this.parentElement.style.display='none'">
+      <div class="hero-photo-caption">
+        <span>Корпус №1 • Стаціонар</span>
+        <span>Онлайн</span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<main class="container">
+  <section class="stats-bar">
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Пацієнтів у палатах</div>
+        <div class="stat-value" id="statPatients">0 / 0</div>
+      </div>
+      <span class="stat-pill pill-teal">Стаціонар</span>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Черга очікування</div>
+        <div class="stat-value" id="statQueue">0</div>
+      </div>
+      <span class="stat-pill pill-amber">Приймальне</span>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Чергових лікарів</div>
+        <div class="stat-value" id="statDoctors">0</div>
+      </div>
+      <span class="stat-pill pill-blue">Персонал</span>
+    </div>
+    <div class="stat-card">
+      <div>
+        <div class="stat-label">Виписано пацієнтів</div>
+        <div class="stat-value" id="statDischarged">0</div>
+      </div>
+      <span class="stat-pill pill-rose">Архів</span>
+    </div>
+  </section>
+
+  <div class="forms-grid">
+    <fieldset>
+      <legend>Новий пацієнт</legend>
+      <p class="card-desc">Реєстрація звернення, огляд профільним лікарем та розміщення у палату.</p>
+      <label>Ім'я пацієнта: <input id="name" placeholder="Введіть ПІБ пацієнта"></label>
+      <label>Діагноз: <input id="diagnosis" placeholder="Наприклад: ГРВІ, аритмія, перелом..."></label>
+      <label>Пріоритет стану:
+        <select id="priority">
+          <option value="1">1 — критичний (реанімація)</option>
+          <option value="2" selected>2 — потрібна палата</option>
+          <option value="3">3 — амбулаторно</option>
+          <option value="4">4 — амбулаторно</option>
+        </select>
+      </label>
+      <label>Профільний лікар:
+        <select id="specialty">
+          <option value="therapist">терапевт</option>
+          <option value="surgeon">хірург</option>
+          <option value="pediatrician">педіатр</option>
+          <option value="cardiologist">кардіолог</option>
+          <option value="neurologist">невролог</option>
+        </select>
+      </label>
+      <button id="addBtn">Додати пацієнта</button>
+    </fieldset>
+
+    <fieldset class="hire-card">
+      <legend>Найняти лікаря</legend>
+      <p class="card-desc">Прийом нового спеціаліста до штату відділення із закріпленням кабінету.</p>
+      <label>Прізвище та ім'я:
+        <input id="doctorName" placeholder="Наприклад: Іваненко">
+      </label>
+      <label>Спеціальність:
+        <select id="doctorSpecialty">
+          <option value="therapist">терапевт</option>
+          <option value="surgeon">хірург</option>
+          <option value="pediatrician">педіатр</option>
+          <option value="cardiologist">кардіолог</option>
+          <option value="neurologist">невролог</option>
+        </select>
+      </label>
+      <div class="row-2">
+        <label>Стаж (років):
+          <input id="doctorExp" type="number" min="0" value="3">
+        </label>
+        <label>Кабінет:
+          <input id="doctorRoom" value="105" placeholder="105">
+        </label>
+      </div>
+      <button id="hireBtn">Найняти лікаря</button>
+    </fieldset>
+
+    <fieldset class="discharge-card"> //поле вводу для виписки пацієнта та призначення ліків
+      <legend>Виписати пацієнта</legend>
+      <p class="card-desc">Завершення лікування у стаціонарі та формування рецепта лікаря.</p>
+      <label>Ім'я пацієнта:
+        <input id="dischargeName" placeholder="Введіть ім'я для виписки">
+      </label>
+      <label>Призначені ліки:
+        <input id="dischargeMeds" placeholder="Напр.: Ібупрофен (або порожньо для авто)">
+      </label>
+      <button id="dischargeBtn">Виписати та призначити</button>
+    </fieldset>
+  </div>
+
+  <div id="message"></div>
+
+  <div class="section-header">
+    <h2>Палати стаціонару</h2>
+  </div>
+  <div id="wards"></div>
+
+  <div class="two-cols">
+    <div>
+      <div class="section-header">
+        <h2>Черга очікування</h2>
+      </div>
+      <ul id="queue"></ul>
+    </div>
+
+    <div>
+      <div class="section-header">
+        <h2>Чергові лікарі</h2>
+      </div>
+      <ul id="doctors"></ul>
+    </div>
+  </div>
+
+  <div class="section-header">
+    <h2>Історія виписок та призначень</h2>
+  </div>
+  <p id="discharged"></p>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+
+async function api(url, method, data) {
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (data) options.body = JSON.stringify(data);
+  const response = await fetch(url, options);  // Використовуємо fetch для запиту до API
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || result.title || "Помилка сервера");
+  return result;
+}
+
+function show(text, isError) {
+  const box = $("message");
+  box.textContent = text;
+  box.className = isError ? "error" : "";
+}
+
+function fill(list, items) {
+  list.replaceChildren(...items.map(text => {
+    const li = document.createElement("li");
+    li.textContent = text;
+    return li;
+  }));
+}
+
+function render(state) {
+  if (state.hospital) $("hospitalTitle").textContent = state.hospital;
+
+  let occupied = 0;
+  let totalCap = 0;
+
+  $("wards").replaceChildren(...state.wards.map(w => {
+    occupied += w.patients.length;
+    totalCap += w.capacity;
+
+    const div = document.createElement("div");
+    const isIntensive = (w.type || "").toLowerCase().includes("інтенсив") || (w.type || "").toLowerCase().includes("реанім");
+    div.className = "ward" + (isIntensive ? " intensive" : "");
+
+    const top = document.createElement("div");
+    top.className = "ward-top";
+
+    const title = document.createElement("span");
+    title.className = "ward-title";
+    title.textContent = `Палата №${w.number} (${w.type})`;
+
+    const badge = document.createElement("span");
+    badge.className = "ward-badge";
+    badge.textContent = `${w.patients.length} / ${w.capacity} місць`;
+
+    top.append(title, badge);
+
+    const body = document.createElement("div");
+    body.className = "ward-patients" + (w.patients.length ? "" : " ward-empty");
+    const names = w.patients.map(p => `${p.name} — ${p.diagnosis} (пріоритет ${p.priority})`);
+    body.textContent = names.length ? names.join("; ") : "Вільна, готова до прийому";
+
+    div.append(top, body);
+    return div;
+  }));
+
+  $("statPatients").textContent = `${occupied} / ${totalCap}`;
+  $("statQueue").textContent = state.queue.length;
+  $("statDoctors").textContent = state.doctors.length;
+  $("statDischarged").textContent = state.discharged.length;
+
+  fill($("queue"), state.queue.length
+    ? state.queue.map((p, i) => `${i + 1}. ${p.name} — ${p.diagnosis}, пріоритет ${p.priority}`)
+    : ["Черга порожня"]);
+  fill($("doctors"), state.doctors);
+  $("discharged").textContent = state.discharged.length ? state.discharged.join(" • ") : "Виписаних пацієнтів поки немає.";
+}
+
+async function run(action) {
+  try {
+    const result = await action();
+    if (result.message) show(result.message, false);
+    render(result.state || result);
+  } catch (e) {
+    show(e.message, true);
+  }
+}
+
+$("addBtn").onclick = () => run(() => api("/api/patients", "POST", { //onclick-відправка введеного поля 
+  name: $("name").value,
+  diagnosis: $("diagnosis").value,
+  priority: $("priority").value,
+  specialty: $("specialty").value
+}));
+
+$("hireBtn").onclick = () => run(() => api("/api/doctors", "POST", {
+  name: $("doctorName").value,
+  specialty: $("doctorSpecialty").value,
+  experience: $("doctorExp").value,
+  room: $("doctorRoom").value
+}));
+
+$("dischargeBtn").onclick = () => run(() => api("/api/discharge", "POST", {
+  name: $("dischargeName").value,
+  medications: $("dischargeMeds").value
+}));
+
+run(() => api("/api/state", "GET"));
+</script>
+</body>
+</html>
