@@ -12,8 +12,8 @@ var builder = WebApplication.CreateBuilder(args);
 builder.Logging.ClearProviders();                 // у консоль — тільки меню, логи йдуть у файл
 builder.WebHost.UseUrls(Url);
 
-builder.Services.AddSingleton<IAppLogger>(_ => new FileLogger("hospital_app.log"));// логування у файл hospital_app.log
-builder.Services.AddSingleton<IStorage, FileStorage>(); //Dependency Injection(builder.Services.AddSingleton)
+builder.Services.AddSingleton<IAppLogger>(_ => new FileLogger("hospital_app.log")); // логування у файл hospital_app.log
+builder.Services.AddSingleton<IStorage, FileStorage>(); // Dependency Injection для файлового сховища
 builder.Services.AddSingleton<Doctor>(new Therapist("Петренко", 12, "101"));
 builder.Services.AddSingleton<Doctor>(new Therapist("Мельник", 7, "102"));
 builder.Services.AddSingleton<Doctor>(new Surgeon("Коваль", 15, "201"));
@@ -25,7 +25,13 @@ builder.Services.AddSingleton(new Ward(1, WardType.Intensive, 1));
 builder.Services.AddSingleton(new Ward(2, WardType.Intensive, 1));
 builder.Services.AddSingleton(new Ward(3, WardType.General, 2));
 builder.Services.AddSingleton(new Ward(4, WardType.General, 2));
-builder.Services.AddSingleton<IHospital, Hospital>();
+
+// Передаємо IStorage у Hospital, щоб увімкнути ImportFromFile та автозбереження в hospital_state.json
+builder.Services.AddSingleton<IHospital>(sp => new Hospital(
+    sp.GetRequiredService<IAppLogger>(),
+    sp.GetServices<Doctor>(),
+    sp.GetServices<Ward>(),
+    sp.GetRequiredService<IStorage>()));
 
 var app = builder.Build();
 var hospital = app.Services.GetRequiredService<IHospital>();
@@ -38,7 +44,7 @@ app.UseStaticFiles();
 
 app.MapGet("/api/state", () => HandleAsync(() => Task.FromResult(BuildState())));
 
-app.MapPost("/api/patients", (HttpRequest req) => HandleAsync(async () => //зчитує з JSON поле "medications" і передає його у hospital.Discharge(...)
+app.MapPost("/api/patients", (HttpRequest req) => HandleAsync(async () =>
 {
     var body = await ReadBody(req);
     var message = hospital.Admit(Get(body, "name"), Get(body, "diagnosis"),
@@ -67,7 +73,22 @@ app.MapPost("/api/doctors", (HttpRequest req) => HandleAsync(async () =>
     return new { message, state = BuildState() };
 }));
 
-await app.StartAsync(); // запуск веб-сервера, він працює у фоновому потоці, а далі йде консольне меню
+app.MapPost("/api/import", () => HandleAsync(() =>
+{
+    var message = hospital.ImportFromFile("patients.txt");
+    storage.Save("import_result.txt", message);
+    return Task.FromResult<object>(new { message, state = BuildState() });
+}));
+
+app.MapPost("/api/report", () => HandleAsync(() =>
+{
+    var report = hospital.BuildReport();
+    var saved = storage.Save("report.txt", report);
+    var message = (saved ? "Звіт збережено у файл report.txt.\n\n" : "Не вдалося записати report.txt.\n\n") + report;
+    return Task.FromResult<object>(new { message, state = BuildState() });
+}));
+
+await app.StartAsync(); // запуск веб-сервера у фоновому потоці, далі йде консольне меню
 log.Info("Program", "Старт системи прийому пацієнтів.");
 Console.WriteLine("=== Лікарня: система прийому пацієнтів ===");
 Console.WriteLine($"Веб-інтерфейс: {Url}");
@@ -80,7 +101,7 @@ return;
 
 // ======================= допоміжні функції =======================
 
-async Task<IResult> HandleAsync<T>(Func<Task<T>> action) where T : notnull //обробка запитів веб-клієнта, повертає JSON
+async Task<IResult> HandleAsync<T>(Func<Task<T>> action) where T : notnull
 {
     try
     {
@@ -147,7 +168,8 @@ object BuildState()
             }).ToList(),
             queue = hospital.Queue.Select(p => new { name = p.Name, diagnosis = p.Diagnosis, priority = p.Priority }).ToList(),
             doctors = hospital.Doctors.Select(d => d.Describe()).ToList(),
-            discharged = hospital.Discharged.ToList()
+            discharged = hospital.Discharged.ToList(),
+            history = hospital.History.ToList()
         };
     }
 }
@@ -251,24 +273,7 @@ void MakeReport()
 
 void ImportPatients()
 {
-    var lines = storage.ReadLines("patients.txt");
-    var result = new StringBuilder();
-    foreach (var line in lines)
-    {
-        if (string.IsNullOrWhiteSpace(line) || line.TrimStart().StartsWith('#')) continue;
-        try
-        {
-            var parts = line.Split(';');
-            if (parts.Length != 4) throw new ArgumentException($"Невірний формат рядка: «{line}».");
-            var msg = hospital.Admit(parts[0], parts[1], ParsePriority(parts[2]), ParseSpecialty(parts[3]));
-            result.AppendLine($">>> {parts[0].Trim()}\n{msg}\n");
-        }
-        catch (Exception ex) when (ex is ArgumentException or InvalidOperationException)
-        {
-            log.Warn("Import", ex.Message);
-            result.AppendLine($"!!! Пропущено: {ex.Message}\n");
-        }
-    }
-    Console.WriteLine(result.Length == 0 ? "Немає даних для імпорту." : result.ToString());
-    if (result.Length > 0) storage.Save("import_result.txt", result.ToString());
+    var result = hospital.ImportFromFile("patients.txt");
+    Console.WriteLine(result);
+    storage.Save("import_result.txt", result);
 }

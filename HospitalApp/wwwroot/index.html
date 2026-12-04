@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<<!DOCTYPE html>
 <html lang="uk">
 <head>
 <meta charset="utf-8">
@@ -44,7 +44,6 @@
     min-height: 100vh;
   }
 
-  /* Реалістичний банер клініки з фотографією лікарні */
   .hero-banner {
     position: relative;
     min-height: 290px;
@@ -161,7 +160,6 @@
     z-index: 2;
   }
 
-  /* Панель швидкої статистики */
   .stats-bar {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
@@ -207,13 +205,12 @@
   .pill-amber { background: var(--warning-soft); color: var(--warning); }
   .pill-rose { background: var(--danger-soft); color: var(--danger); }
 
-  /* Сітка форм */
   .forms-grid {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
     gap: 22px;
     align-items: stretch;
-    margin-bottom: 24px;
+    margin-bottom: 20px;
   }
 
   fieldset {
@@ -326,7 +323,6 @@
     letter-spacing: 0.01em;
     cursor: pointer;
     margin-top: auto;
-    padding-top: 12px;
     box-shadow: 0 6px 15px rgba(15, 118, 110, 0.28);
     transition: all 0.2s ease;
   }
@@ -357,7 +353,28 @@
     box-shadow: 0 8px 20px rgba(190, 18, 60, 0.36);
   }
 
-  /* Повідомлення системи */
+  .file-actions {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    margin-bottom: 22px;
+  }
+
+  .file-actions button {
+    width: auto;
+    margin-top: 0;
+  }
+
+  #importBtn {
+    background: linear-gradient(135deg, #0369a1 0%, #0284c7 100%);
+    box-shadow: 0 6px 15px rgba(3, 105, 161, 0.25);
+  }
+
+  #reportBtn {
+    background: linear-gradient(135deg, #475569 0%, #334155 100%);
+    box-shadow: 0 6px 15px rgba(51, 65, 85, 0.25);
+  }
+
   #message {
     white-space: pre-wrap;
     padding: 16px 20px;
@@ -387,7 +404,6 @@
     to { opacity: 1; transform: translateY(0); }
   }
 
-  /* Секції моніторингу */
   .section-header {
     display: flex;
     align-items: center;
@@ -523,6 +539,12 @@
     flex-shrink: 0;
   }
 
+  #history {
+    max-height: 360px;
+    overflow-y: auto;
+    border-left: 4px solid var(--primary);
+  }
+
   #discharged {
     background: var(--surface);
     border: 1px solid var(--border);
@@ -648,7 +670,7 @@
       <button id="hireBtn">Найняти лікаря</button>
     </fieldset>
 
-    <fieldset class="discharge-card"> //поле вводу для виписки пацієнта та призначення ліків
+    <fieldset class="discharge-card">
       <legend>Виписати пацієнта</legend>
       <p class="card-desc">Завершення лікування у стаціонарі та формування рецепта лікаря.</p>
       <label>Ім'я пацієнта:
@@ -659,6 +681,11 @@
       </label>
       <button id="dischargeBtn">Виписати та призначити</button>
     </fieldset>
+  </div>
+
+  <div class="file-actions">
+    <button id="importBtn">Зчитати пацієнтів із файлу (patients.txt)</button>
+    <button id="reportBtn">Зберегти звіт у файл (report.txt)</button>
   </div>
 
   <div id="message"></div>
@@ -688,6 +715,11 @@
     <h2>Історія виписок та призначень</h2>
   </div>
   <p id="discharged"></p>
+
+  <div class="section-header">
+    <h2>Повна історія подій лікарні (зберігається автоматично)</h2>
+  </div>
+  <ul id="history"></ul>
 </main>
 
 <script>
@@ -696,7 +728,7 @@ const $ = id => document.getElementById(id);
 async function api(url, method, data) {
   const options = { method, headers: { "Content-Type": "application/json" } };
   if (data) options.body = JSON.stringify(data);
-  const response = await fetch(url, options);  // Використовуємо fetch для запиту до API
+  const response = await fetch(url, options);
   const result = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(result.error || result.title || "Помилка сервера");
   return result;
@@ -762,6 +794,9 @@ function render(state) {
     : ["Черга порожня"]);
   fill($("doctors"), state.doctors);
   $("discharged").textContent = state.discharged.length ? state.discharged.join(" • ") : "Виписаних пацієнтів поки немає.";
+  fill($("history"), (state.history && state.history.length)
+    ? state.history
+    : ["Історія операцій порожня"]);
 }
 
 async function run(action) {
@@ -774,7 +809,7 @@ async function run(action) {
   }
 }
 
-$("addBtn").onclick = () => run(() => api("/api/patients", "POST", { //onclick-відправка введеного поля 
+$("addBtn").onclick = () => run(() => api("/api/patients", "POST", {
   name: $("name").value,
   diagnosis: $("diagnosis").value,
   priority: $("priority").value,
@@ -792,6 +827,9 @@ $("dischargeBtn").onclick = () => run(() => api("/api/discharge", "POST", {
   name: $("dischargeName").value,
   medications: $("dischargeMeds").value
 }));
+
+$("importBtn").onclick = () => run(() => api("/api/import", "POST"));
+$("reportBtn").onclick = () => run(() => api("/api/report", "POST"));
 
 run(() => api("/api/state", "GET"));
 </script>

@@ -24,9 +24,11 @@ public interface IHospital
     IReadOnlyList<Ward> Wards { get; }
     IReadOnlyList<Patient> Queue { get; }
     IReadOnlyList<string> Discharged { get; } //виписані пацієнти (для звіту)
+    IReadOnlyList<string> History { get; } //повна історія подій лікарні
 
     string HireDoctor(string name, Specialty specialty, int experience = 1, string room = "101");
     string Admit(string name, string diagnosis, int priority, Specialty specialty);
     string Discharge(string name, string? medications = null); //призначення ліків
+    string ImportFromFile(string path = "patients.txt"); //пакетний імпорт пацієнтів із файлу
     string BuildReport();
 }

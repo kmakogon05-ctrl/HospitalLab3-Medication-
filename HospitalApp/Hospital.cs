@@ -1,36 +1,58 @@
 using System.Text;
+using System.Text.Json;
 
 namespace HospitalApp;
 
 public class Hospital : IHospital // головний сервіс лікарні, реалізація інтерфейсу IHospital
 {
     private const string Src = nameof(Hospital);
-    private readonly IAppLogger _log; // перевіряє наявність хоча б одного лікаря та однієї палати й логує створення лікарні(log, doctors, wards)
-    private readonly List<Doctor> _doctors; 
-    private readonly List<Ward> _wards; 
-    private readonly List<Patient> _queue = new(); 
-    private readonly List<string> _discharged = new(); //для звіту
+    private const string StateFile = "hospital_state.json";
+
+    private readonly IAppLogger _log;
+    private readonly IStorage? _storage;
+    private readonly bool _persistToFile;
+    private readonly List<Doctor> _doctors;
+    private readonly List<Ward> _wards;
+    private readonly List<Patient> _queue = new();
+    private readonly List<string> _discharged = new(); // для звіту
+    private readonly List<string> _history = new(); // повна історія подій лікарні
     private int _nextId = 1;
 
-    public object Sync { get; } = new(); 
+    public object Sync { get; } = new();
     public string Name => "Міська лікарня";
-    public IReadOnlyList<Doctor> Doctors => _doctors; //інкапсуляція:інші класи бачать список, але не можуть викликати
+    public IReadOnlyList<Doctor> Doctors => _doctors; // інкапсуляція: інші класи бачать список, але не можуть змінювати
     public IReadOnlyList<Ward> Wards => _wards;
     public IReadOnlyList<Patient> Queue => _queue;
     public IReadOnlyList<string> Discharged => _discharged;
+    public IReadOnlyList<string> History => _history;
 
-    // Залежності приходять через конструктор (Dependency Injection)
+    // Конструктор на 3 параметри (збережено для сумісності з юніт-тестами без запису на диск)
     public Hospital(IAppLogger log, IEnumerable<Doctor> doctors, IEnumerable<Ward> wards)
+        : this(log, doctors, wards, storage: null, persistToFile: false)
     {
-        _log = log ?? throw new ArgumentNullException(nameof(log));
-        _doctors = (doctors ?? throw new ArgumentNullException(nameof(doctors))).ToList();
-        _wards = (wards ?? throw new ArgumentNullException(nameof(wards))).ToList();
-        if (_doctors.Count == 0 || _wards.Count == 0)
-            throw new ArgumentException("Лікарні потрібен хоча б один лікар і одна палата.");
-        _log.Info(Src, $"Лікарню створено: лікарів {_doctors.Count}, палат {_wards.Count}.");
     }
 
-    public string HireDoctor(string name, Specialty specialty, int experience = 1, string room = "101") //приймає на роботу лікаря
+    // Основний конструктор із підтримкою файлового сховища та автозбереження стану для DI
+    public Hospital(IAppLogger log, IEnumerable<Doctor> doctors, IEnumerable<Ward> wards, IStorage? storage, bool persistToFile = true)
+    {
+        _log = log ?? throw new ArgumentNullException(nameof(log));
+        _storage = storage;
+        _persistToFile = persistToFile;
+        _doctors = (doctors ?? throw new ArgumentNullException(nameof(doctors))).ToList();
+        _wards = (wards ?? throw new ArgumentNullException(nameof(wards))).ToList();
+
+        if (_doctors.Count == 0 || _wards.Count == 0)
+            throw new ArgumentException("Лікарні потрібен хоча б один лікар і одна палата.");
+
+        if (!_persistToFile || !LoadState())
+        {
+            _log.Info(Src, $"Лікарню створено: лікарів {_doctors.Count}, палат {_wards.Count}.");
+            RecordHistory($"Систему лікарні ініціалізовано (лікарів: {_doctors.Count}, палат: {_wards.Count}).");
+            SaveState();
+        }
+    }
+
+    public string HireDoctor(string name, Specialty specialty, int experience = 1, string room = "101") // приймає на роботу лікаря
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Ім'я лікаря не може бути порожнім.");
@@ -50,11 +72,13 @@ public class Hospital : IHospital // головний сервіс лікарн�
 
             _doctors.Add(doctor);
             _log.Info(Src, $"Прийнято на роботу лікаря: {doctor.Describe()}.");
+            RecordHistory($"Найм лікаря: {doctor.Describe()}.");
+            SaveState();
             return $"На роботу прийнято лікаря: {doctor.Describe()}.";
         }
     }
 
-    public string Admit(string name, string diagnosis, int priority, Specialty specialty) //розподіл за пріоритетом
+    public string Admit(string name, string diagnosis, int priority, Specialty specialty) // розподіл за пріоритетом
     {
         lock (Sync)
         {
@@ -69,20 +93,26 @@ public class Hospital : IHospital // головний сервіс лікарн�
             var exam = doctor.Examine(patient);
             doctor.RegisterVisit();
             _log.Info(Src, $"Лікар {doctor.Name} оглянув пацієнта {patient.Name}.");
+
             if (patient.IsCritical())
                 _log.Warn(Src, $"Критичний пацієнт {patient.Name}: {patient.Diagnosis}.");
 
             if (!patient.NeedsWard())
             {
+                var prescribed = GetDefaultPrescription(specialty);
                 _discharged.Add(patient.Name);
                 _log.Info(Src, $"Амбулаторний прийом завершено для {patient.Name}.");
-                return $"{exam}\nПалата не потрібна: пацієнта відправлено додому.";
+                RecordHistory($"Амбулаторний прийом: {patient.Name} (лікар {doctor.Name} призначив: {prescribed}).");
+                SaveState();
+                return $"{exam}\nПалата не потрібна: пацієнта відправлено додому (ліки: {prescribed}).";
             }
 
             var ward = _wards.FirstOrDefault(w => w.Type == RequiredType(patient) && !w.IsFull);
             if (ward != null && ward.TryAdmit(patient))
             {
                 _log.Info(Src, $"Пацієнта {patient.Name} розміщено в палаті №{ward.Number}.");
+                RecordHistory($"Госпіталізація: {patient.Name} ({patient.Diagnosis}) → палата №{ward.Number}, лікар {doctor.Name}.");
+                SaveState();
                 return $"{exam}\nПокладено в палату №{ward.Number} ({ward.TypeName}).";
             }
 
@@ -90,11 +120,13 @@ public class Hospital : IHospital // головний сервіс лікарн�
             _queue.Sort((a, b) => a.Priority != b.Priority ? a.Priority.CompareTo(b.Priority) : a.Id.CompareTo(b.Id));
             var position = _queue.IndexOf(patient) + 1;
             _log.Warn(Src, $"Вільних місць немає: {patient.Name} у черзі, позиція {position}.");
+            RecordHistory($"Черга очікування: {patient.Name} ({patient.Diagnosis}, пріоритет {patient.Priority}) — позиція {position}.");
+            SaveState();
             return $"{exam}\nВільних місць немає: пацієнта поставлено в чергу, позиція {position}.";
         }
     }
 
-    public string Discharge(string name, string? medications = null) //виписка пацієнта з палати, призначення ліків
+    public string Discharge(string name, string? medications = null) // виписка пацієнта з палати, призначення ліків
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Ім'я пацієнта не може бути порожнім.");
@@ -113,7 +145,7 @@ public class Hospital : IHospital // головний сервіс лікарн�
                 var patient = ward.Discharge(name);
                 if (patient == null) continue;
 
-                var doctor = _doctors.FirstOrDefault(d => d.Specialty == patient.Specialty) ?? _doctors.First(); //знаходить лікаря потрібної спеціальності
+                var doctor = _doctors.FirstOrDefault(d => d.Specialty == patient.Specialty) ?? _doctors.First();
                 var prescribed = string.IsNullOrWhiteSpace(medications)
                     ? GetDefaultPrescription(patient.Specialty)
                     : medications.Trim();
@@ -122,6 +154,7 @@ public class Hospital : IHospital // головний сервіс лікарн�
                 _discharged.Add(record);
 
                 _log.Info(Src, $"Виписано пацієнта {patient.Name} із палати №{ward.Number}. Лікар {doctor.Name} призначив: {prescribed}.");
+                RecordHistory($"Виписка з палати №{ward.Number}: {record}.");
                 var message = $"Виписано {patient.Name} із палати №{ward.Number}.\nЛікар {doctor.Name} призначив ліки: {prescribed}.";
 
                 var next = _queue.FirstOrDefault(p => RequiredType(p) == ward.Type);
@@ -129,42 +162,189 @@ public class Hospital : IHospital // головний сервіс лікарн�
                 {
                     _queue.Remove(next);
                     _log.Info(Src, $"Пацієнта {next.Name} переведено з черги в палату №{ward.Number}.");
+                    RecordHistory($"Автопереведення з черги: {next.Name} → палата №{ward.Number}.");
                     message += $"\nНа його місце з черги переведено: {next.Name}.";
                 }
+
+                SaveState();
                 return message;
             }
 
-            _log.Warn(Src, $"Пацієнта {name} не знайдено.");
-            throw new KeyNotFoundException($"Пацієнта «{name}» не знайдено в палатах.");
+            _log.Warn(Src, $"Пацієнта «{name}» не знайдено в жодній палаті.");
+            throw new KeyNotFoundException($"Пацієнта «{name}» не знайдено в жодній палаті.");
         }
     }
 
-    public string BuildReport() //звіт про стан лікарні: палати, черга, лікарі, виписані
+    public string ImportFromFile(string path = "patients.txt") // пакетний імпорт пацієнтів із файлу
+    {
+        if (_storage == null)
+            throw new InvalidOperationException("Файлове сховище не підключено.");
+
+        var lines = _storage.ReadLines(path);
+        if (lines.Count == 0)
+            return $"Файл «{path}» порожній або не знайдений.";
+
+        var sb = new StringBuilder();
+        int ok = 0;
+
+        foreach (var raw in lines)
+        {
+            var line = raw.Trim();
+            if (string.IsNullOrEmpty(line) || line.StartsWith('#')) continue;
+
+            var parts = line.Split(';');
+            if (parts.Length < 4
+                || !int.TryParse(parts[2].Trim(), out var prio)
+                || !Enum.TryParse<Specialty>(parts[3].Trim(), true, out var spec))
+            {
+                _log.Warn(Src, $"Пропущено некоректний рядок при імпорті: {line}");
+                sb.AppendLine($"• Пропущено: {line}");
+                continue;
+            }
+
+            try
+            {
+                var res = Admit(parts[0].Trim(), parts[1].Trim(), prio, spec);
+                ok++;
+                sb.AppendLine("• " + res.Replace("\n", " "));
+            }
+            catch (Exception ex)
+            {
+                _log.Warn(Src, $"Помилка імпорту «{parts[0].Trim()}»: {ex.Message}");
+                sb.AppendLine($"• Помилка ({parts[0].Trim()}): {ex.Message}");
+            }
+        }
+
+        return $"Імпортовано пацієнтів із «{path}»: {ok}\n" + sb.ToString().TrimEnd();
+    }
+
+    public string BuildReport()
     {
         lock (Sync)
         {
             var sb = new StringBuilder();
             sb.AppendLine("=== Звіт ===");
+            sb.AppendLine($"Лікарня: {Name} ({DateTime.Now:yyyy-MM-dd HH:mm})");
+            sb.AppendLine($"Лікарі ({_doctors.Count}):");
+            foreach (var d in _doctors) sb.AppendLine("  " + d.Describe());
             sb.AppendLine("Палати:");
             foreach (var w in _wards) sb.AppendLine("  " + w.Describe());
-            sb.AppendLine($"Черга очікування ({_queue.Count}):");
-            for (int i = 0; i < _queue.Count; i++) sb.AppendLine($"  {i + 1}. {_queue[i].Describe()}");
-            sb.AppendLine("Лікарі:");
-            foreach (var d in _doctors) sb.AppendLine("  " + d.Describe());
-            sb.AppendLine("Виписано: " + (_discharged.Count == 0 ? "—" : string.Join(", ", _discharged)));
+            sb.AppendLine($"Черга ({_queue.Count}):");
+            foreach (var p in _queue) sb.AppendLine("  " + p.Describe());
+            sb.AppendLine($"Виписано та призначення ({_discharged.Count}):");
+            foreach (var item in _discharged) sb.AppendLine("  " + item);
             return sb.ToString();
         }
     }
 
-    private static string GetDefaultPrescription(Specialty specialty) => specialty switch //призначення ліків за спеціальністю
+    private static WardType RequiredType(Patient p) => p.IsCritical() ? WardType.Intensive : WardType.General;
+
+    private static string GetDefaultPrescription(Specialty specialty) => specialty switch
     {
         Specialty.Therapist => "Парацетамол 500 мг, Вітамін C",
-        Specialty.Surgeon => "Ібупрофен 400 мг, обробка швів Хлоргексидином",
+        Specialty.Surgeon => "Ібупрофен 400 мг, антисептична обробка",
         Specialty.Pediatrician => "Нурофен дитячий, тепле пиття",
         Specialty.Cardiologist => "Кардіомагніл 75 мг, контроль тиску",
-        Specialty.Neurologist => "Магній B6, Гліцин",
-        _ => "Загальнозміцнювальні вітаміни"
+        Specialty.Neurologist => "Магній B6, режим спокою",
+        _ => "Загальнозміцнююча терапія"
     };
 
-    private static WardType RequiredType(Patient p) => p.IsCritical() ? WardType.Intensive : WardType.General;
+    private void RecordHistory(string text)
+    {
+        _history.Insert(0, $"[{DateTime.Now:dd.MM.yyyy HH:mm:ss}] {text}");
+        if (_history.Count > 100)
+            _history.RemoveAt(_history.Count - 1);
+    }
+
+    private void SaveState()
+    {
+        if (!_persistToFile) return;
+        try
+        {
+            var dto = new HospitalSnapshot
+            {
+                NextId = _nextId,
+                Doctors = _doctors.Select(d => new DoctorDto(d.Name, d.Specialty, d.Experience, d.Room)).ToList(),
+                Wards = _wards.Select(w => new WardDto(w.Number, w.Type, w.Capacity,
+                    w.Patients.Select(p => new PatientDto(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty)).ToList())).ToList(),
+                Queue = _queue.Select(p => new PatientDto(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty)).ToList(),
+                Discharged = _discharged.ToList(),
+                History = _history.ToList()
+            };
+            var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
+            File.WriteAllText(StateFile, json, Encoding.UTF8);
+        }
+        catch (Exception ex)
+        {
+            _log.Error(Src, "Не вдалося зберегти стан лікарні у файл.", ex);
+        }
+    }
+
+    private bool LoadState()
+    {
+        try
+        {
+            if (!File.Exists(StateFile)) return false;
+            var json = File.ReadAllText(StateFile, Encoding.UTF8);
+            var dto = JsonSerializer.Deserialize<HospitalSnapshot>(json);
+            if (dto == null || dto.Wards.Count == 0 || dto.Doctors.Count == 0) return false;
+
+            _nextId = dto.NextId;
+            _doctors.Clear();
+            foreach (var d in dto.Doctors)
+            {
+                Doctor doc = d.Specialty switch
+                {
+                    Specialty.Therapist => new Therapist(d.Name, d.Experience, d.Room),
+                    Specialty.Surgeon => new Surgeon(d.Name, d.Experience, d.Room),
+                    Specialty.Pediatrician => new Pediatrician(d.Name, d.Experience, d.Room),
+                    Specialty.Cardiologist => new Cardiologist(d.Name, d.Experience, d.Room),
+                    Specialty.Neurologist => new Neurologist(d.Name, d.Experience, d.Room),
+                    _ => new Therapist(d.Name, d.Experience, d.Room)
+                };
+                _doctors.Add(doc);
+            }
+
+            _wards.Clear();
+            foreach (var w in dto.Wards)
+            {
+                var ward = new Ward(w.Number, w.Type, w.Capacity);
+                foreach (var p in w.Patients)
+                    ward.TryAdmit(new Patient(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty));
+                _wards.Add(ward);
+            }
+
+            _queue.Clear();
+            foreach (var p in dto.Queue)
+                _queue.Add(new Patient(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty));
+
+            _discharged.Clear();
+            _discharged.AddRange(dto.Discharged);
+
+            _history.Clear();
+            _history.AddRange(dto.History);
+
+            _log.Info(Src, $"Відновлено збережений стан лікарні з «{StateFile}» (записів історії: {_history.Count}).");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            _log.Error(Src, "Помилка відновлення збереженого стану лікарні.", ex);
+            return false;
+        }
+    }
+
+    private sealed class HospitalSnapshot
+    {
+        public int NextId { get; set; } = 1;
+        public List<DoctorDto> Doctors { get; set; } = new();
+        public List<WardDto> Wards { get; set; } = new();
+        public List<PatientDto> Queue { get; set; } = new();
+        public List<string> Discharged { get; set; } = new();
+        public List<string> History { get; set; } = new();
+    }
+
+    private sealed record DoctorDto(string Name, Specialty Specialty, int Experience, string Room);
+    private sealed record PatientDto(int Id, string Name, string Diagnosis, int Priority, Specialty Specialty);
+    private sealed record WardDto(int Number, WardType Type, int Capacity, List<PatientDto> Patients);
 }
