@@ -25,10 +25,12 @@ public interface IHospital
     IReadOnlyList<Patient> Queue { get; }
     IReadOnlyList<string> Discharged { get; } //виписані пацієнти (для звіту)
     IReadOnlyList<string> History { get; } //повна історія подій лікарні
+    IReadOnlyList<Medication> PharmacyItems { get; } //наявні препарати в аптеці
 
     string HireDoctor(string name, Specialty specialty, int experience = 1, string room = "101");
     string Admit(string name, string diagnosis, int priority, Specialty specialty);
     string Discharge(string name, string? medications = null); //призначення ліків
+    string BuyMedication(string buyerName, string medicationName, int quantity); //покупка ліків в аптеці
     string ImportFromFile(string path = "patients.txt"); //пакетний імпорт пацієнтів із файлу
     string BuildReport();
 }

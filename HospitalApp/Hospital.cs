@@ -16,6 +16,14 @@ public class Hospital : IHospital // головний сервіс лікарн�
     private readonly List<Patient> _queue = new();
     private readonly List<string> _discharged = new(); // для звіту
     private readonly List<string> _history = new(); // повна історія подій лікарні
+    private readonly Pharmacy _pharmacy = new(new[]
+    {
+        new Medication("Парацетамол 500 мг", 48.00m, 20),
+        new Medication("Ібупрофен 400 мг", 85.50m, 15),
+        new Medication("Кардіомагніл 75 мг", 142.00m, 10),
+        new Medication("Магній B6", 195.00m, 8),
+        new Medication("Нурофен дитячий", 160.00m, 12)
+    });
     private int _nextId = 1;
 
     public object Sync { get; } = new();
@@ -25,6 +33,7 @@ public class Hospital : IHospital // головний сервіс лікарн�
     public IReadOnlyList<Patient> Queue => _queue;
     public IReadOnlyList<string> Discharged => _discharged;
     public IReadOnlyList<string> History => _history;
+    public IReadOnlyList<Medication> PharmacyItems => _pharmacy.Items;
 
     // Конструктор на 3 параметри (збережено для сумісності з юніт-тестами без запису на диск)
     public Hospital(IAppLogger log, IEnumerable<Doctor> doctors, IEnumerable<Ward> wards)
@@ -175,6 +184,32 @@ public class Hospital : IHospital // головний сервіс лікарн�
         }
     }
 
+    public string BuyMedication(string buyerName, string medicationName, int quantity) // покупка ліків в аптеці
+    {
+        lock (Sync)
+        {
+            try
+            {
+                var result = _pharmacy.Buy(buyerName, medicationName, quantity);
+                _log.Info(Src, $"Аптека: {result}");
+                RecordHistory($"Аптека: {result}");
+
+                var med = _pharmacy.Items.FirstOrDefault(m =>
+                    string.Equals(m.Name, medicationName.Trim(), StringComparison.OrdinalIgnoreCase));
+                if (med != null && med.Stock <= 2)
+                    _log.Warn(Src, $"Аптека: критично малий залишок «{med.Name}» ({med.Stock} шт.).");
+
+                SaveState();
+                return result;
+            }
+            catch (Exception ex) when (ex is ArgumentException or KeyNotFoundException or InvalidOperationException)
+            {
+                _log.Warn(Src, $"Аптека (відмова): {ex.Message}");
+                throw;
+            }
+        }
+    }
+
     public string ImportFromFile(string path = "patients.txt") // пакетний імпорт пацієнтів із файлу
     {
         if (_storage == null)
@@ -233,6 +268,8 @@ public class Hospital : IHospital // головний сервіс лікарн�
             foreach (var p in _queue) sb.AppendLine("  " + p.Describe());
             sb.AppendLine($"Виписано та призначення ({_discharged.Count}):");
             foreach (var item in _discharged) sb.AppendLine("  " + item);
+            sb.AppendLine($"Аптека ({_pharmacy.Items.Count} позицій):");
+            foreach (var m in _pharmacy.Items) sb.AppendLine("  " + m.Describe());
             return sb.ToString();
         }
     }
@@ -269,7 +306,8 @@ public class Hospital : IHospital // головний сервіс лікарн�
                     w.Patients.Select(p => new PatientDto(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty)).ToList())).ToList(),
                 Queue = _queue.Select(p => new PatientDto(p.Id, p.Name, p.Diagnosis, p.Priority, p.Specialty)).ToList(),
                 Discharged = _discharged.ToList(),
-                History = _history.ToList()
+                History = _history.ToList(),
+                Pharmacy = _pharmacy.Items.Select(m => new MedicationDto(m.Name, m.Price, m.Stock)).ToList()
             };
             var json = JsonSerializer.Serialize(dto, new JsonSerializerOptions { WriteIndented = true });
             File.WriteAllText(StateFile, json, Encoding.UTF8);
@@ -324,6 +362,9 @@ public class Hospital : IHospital // головний сервіс лікарн�
             _history.Clear();
             _history.AddRange(dto.History);
 
+            if (dto.Pharmacy.Count > 0)
+                _pharmacy.ReplaceAll(dto.Pharmacy.Select(m => new Medication(m.Name, m.Price, m.Stock)));
+
             _log.Info(Src, $"Відновлено збережений стан лікарні з «{StateFile}» (записів історії: {_history.Count}).");
             return true;
         }
@@ -342,9 +383,11 @@ public class Hospital : IHospital // головний сервіс лікарн�
         public List<PatientDto> Queue { get; set; } = new();
         public List<string> Discharged { get; set; } = new();
         public List<string> History { get; set; } = new();
+        public List<MedicationDto> Pharmacy { get; set; } = new();
     }
 
     private sealed record DoctorDto(string Name, Specialty Specialty, int Experience, string Room);
     private sealed record PatientDto(int Id, string Name, string Diagnosis, int Priority, Specialty Specialty);
     private sealed record WardDto(int Number, WardType Type, int Capacity, List<PatientDto> Patients);
+    private sealed record MedicationDto(string Name, decimal Price, int Stock);
 }

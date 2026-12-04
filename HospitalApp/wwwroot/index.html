@@ -1,4 +1,4 @@
-<<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="uk">
 <head>
 <meta charset="utf-8">
@@ -13,6 +13,9 @@
     --accent: #0369a1;
     --accent-light: #0ea5e9;
     --accent-soft: #e0f2fe;
+    --pharmacy: #059669;
+    --pharmacy-light: #10b981;
+    --pharmacy-soft: #d1fae5;
     --danger: #be123c;
     --danger-light: #f43f5e;
     --danger-soft: #ffe4e6;
@@ -207,8 +210,8 @@
 
   .forms-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-    gap: 22px;
+    grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    gap: 20px;
     align-items: stretch;
     margin-bottom: 20px;
   }
@@ -233,6 +236,7 @@
 
   fieldset.hire-card { border-top-color: var(--accent); }
   fieldset.discharge-card { border-top-color: var(--danger); }
+  fieldset.pharmacy-card { border-top-color: var(--pharmacy); }
 
   legend {
     font-weight: 800;
@@ -253,6 +257,11 @@
   fieldset.discharge-card legend {
     color: var(--danger);
     background: var(--danger-soft);
+  }
+
+  fieldset.pharmacy-card legend {
+    color: #065f46;
+    background: var(--pharmacy-soft);
   }
 
   .card-desc {
@@ -311,6 +320,11 @@
     box-shadow: 0 0 0 4px rgba(244, 63, 94, 0.16);
   }
 
+  fieldset.pharmacy-card input:focus, fieldset.pharmacy-card select:focus {
+    border-color: var(--pharmacy-light);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+  }
+
   button {
     width: 100%;
     background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
@@ -351,6 +365,15 @@
 
   #dischargeBtn:hover {
     box-shadow: 0 8px 20px rgba(190, 18, 60, 0.36);
+  }
+
+  #buyBtn {
+    background: linear-gradient(135deg, var(--pharmacy) 0%, var(--pharmacy-light) 100%);
+    box-shadow: 0 6px 15px rgba(5, 150, 105, 0.28);
+  }
+
+  #buyBtn:hover {
+    box-shadow: 0 8px 20px rgba(5, 150, 105, 0.36);
   }
 
   .file-actions {
@@ -539,6 +562,10 @@
     flex-shrink: 0;
   }
 
+  #pharmacy li::before {
+    background: var(--pharmacy-light);
+  }
+
   #history {
     max-height: 360px;
     overflow-y: auto;
@@ -569,7 +596,7 @@
       </div>
       <h1><span class="cross-icon">+</span><span id="hospitalTitle">Міська лікарня</span></h1>
       <p class="hero-subtitle">
-        Автоматизована система госпіталізації пацієнтів, розподілу палат інтенсивної терапії та призначення лікування.
+        Автоматизована система госпіталізації пацієнтів, розподілу палат інтенсивної терапії, аптеки та призначення лікування.
       </p>
     </div>
 
@@ -681,6 +708,21 @@
       </label>
       <button id="dischargeBtn">Виписати та призначити</button>
     </fieldset>
+
+    <fieldset class="pharmacy-card">
+      <legend>Аптека лікарні</legend>
+      <p class="card-desc">Придбання призначених препаратів зі списанням залишків зі складу.</p>
+      <label>Ім'я покупця:
+        <input id="buyerName" placeholder="Введіть ім'я покупця">
+      </label>
+      <label>Препарат:
+        <select id="medSelect"></select>
+      </label>
+      <label>Кількість упаковок:
+        <input id="medQty" type="number" min="1" value="1">
+      </label>
+      <button id="buyBtn">Купити ліки</button>
+    </fieldset>
   </div>
 
   <div class="file-actions">
@@ -701,6 +743,11 @@
         <h2>Черга очікування</h2>
       </div>
       <ul id="queue"></ul>
+
+      <div class="section-header">
+        <h2>Наявність ліків в аптеці</h2>
+      </div>
+      <ul id="pharmacy"></ul>
     </div>
 
     <div>
@@ -793,6 +840,22 @@ function render(state) {
     ? state.queue.map((p, i) => `${i + 1}. ${p.name} — ${p.diagnosis}, пріоритет ${p.priority}`)
     : ["Черга порожня"]);
   fill($("doctors"), state.doctors);
+
+  if (state.pharmacy && state.pharmacy.length) {
+    fill($("pharmacy"), state.pharmacy.map(m => m.label));
+    const sel = $("medSelect");
+    const prev = sel.value;
+    sel.replaceChildren(...state.pharmacy.map(m => {
+      const opt = document.createElement("option");
+      opt.value = m.name;
+      opt.textContent = m.label;
+      return opt;
+    }));
+    if (prev) sel.value = prev;
+  } else {
+    fill($("pharmacy"), ["Аптека порожня"]);
+  }
+
   $("discharged").textContent = state.discharged.length ? state.discharged.join(" • ") : "Виписаних пацієнтів поки немає.";
   fill($("history"), (state.history && state.history.length)
     ? state.history
@@ -826,6 +889,12 @@ $("hireBtn").onclick = () => run(() => api("/api/doctors", "POST", {
 $("dischargeBtn").onclick = () => run(() => api("/api/discharge", "POST", {
   name: $("dischargeName").value,
   medications: $("dischargeMeds").value
+}));
+
+$("buyBtn").onclick = () => run(() => api("/api/pharmacy/buy", "POST", {
+  buyer: $("buyerName").value,
+  medication: $("medSelect").value,
+  quantity: $("medQty").value
 }));
 
 $("importBtn").onclick = () => run(() => api("/api/import", "POST"));

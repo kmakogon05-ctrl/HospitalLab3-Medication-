@@ -73,6 +73,15 @@ app.MapPost("/api/doctors", (HttpRequest req) => HandleAsync(async () =>
     return new { message, state = BuildState() };
 }));
 
+app.MapPost("/api/pharmacy/buy", (HttpRequest req) => HandleAsync(async () =>
+{
+    var body = await ReadBody(req);
+    var qtyRaw = Get(body, "quantity");
+    var qty = int.TryParse(qtyRaw, out var q) ? q : throw new ArgumentException("Кількість упаковок має бути цілим числом.");
+    var message = hospital.BuyMedication(Get(body, "buyer"), Get(body, "medication"), qty);
+    return new { message, state = BuildState() };
+}));
+
 app.MapPost("/api/import", () => HandleAsync(() =>
 {
     var message = hospital.ImportFromFile("patients.txt");
@@ -169,7 +178,14 @@ object BuildState()
             queue = hospital.Queue.Select(p => new { name = p.Name, diagnosis = p.Diagnosis, priority = p.Priority }).ToList(),
             doctors = hospital.Doctors.Select(d => d.Describe()).ToList(),
             discharged = hospital.Discharged.ToList(),
-            history = hospital.History.ToList()
+            history = hospital.History.ToList(),
+            pharmacy = hospital.PharmacyItems.Select(m => new
+            {
+                name = m.Name,
+                price = m.Price,
+                stock = m.Stock,
+                label = m.Describe()
+            }).ToList()
         };
     }
 }
@@ -182,7 +198,7 @@ void RunMenu()
     {
         Console.WriteLine("\nМеню:\n  1. Додати пацієнта\n  2. Показати палати\n  3. Показати чергу очікування" +
                           "\n  4. Виписати пацієнта\n  5. Звіт (і запис у report.txt)" +
-                          "\n  6. Імпорт пацієнтів із patients.txt\n  7. Найняти лікаря\n  0. Вихід");
+                          "\n  6. Імпорт пацієнтів із patients.txt\n  7. Найняти лікаря\n  8. Купити ліки в аптеці\n  0. Вихід");
         Console.Write("Ваш вибір: ");
         var choice = Console.ReadLine();
         if (choice == null) return;
@@ -198,6 +214,7 @@ void RunMenu()
                 case "5": MakeReport(); break;
                 case "6": ImportPatients(); break;
                 case "7": HireNewDoctor(); break;
+                case "8": BuyMedicine(); break;
                 case "0": return;
                 default: Console.WriteLine("Невідомий пункт меню."); break;
             }
@@ -262,6 +279,19 @@ void DischargePatient()
     var name = Ask("Ім'я пацієнта, якого виписати: ");
     var meds = Ask("Призначені ліки (Enter — стандартне призначення лікаря): ");
     Console.WriteLine(hospital.Discharge(name, meds));
+}
+
+void BuyMedicine()
+{
+    lock (hospital.Sync)
+    {
+        Console.WriteLine("Асортимент аптеки:");
+        foreach (var m in hospital.PharmacyItems) Console.WriteLine("  " + m.Describe());
+    }
+    var buyer = Ask("Ім'я покупця: ");
+    var med = Ask("Назва препарату: ");
+    var qty = int.TryParse(Ask("Кількість упаковок: "), out var q) ? q : throw new ArgumentException("Кількість має бути цілим числом.");
+    Console.WriteLine(hospital.BuyMedication(buyer, med, qty));
 }
 
 void MakeReport()
