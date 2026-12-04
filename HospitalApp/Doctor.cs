@@ -27,8 +27,8 @@ public abstract class Doctor
     public virtual string Describe() =>
         $"Лікар ({(Specialty == Specialty.Surgeon ? "хірург" : "терапевт")}) {Name}, стаж {Experience} р., кабінет {Room}, прийнято пацієнтів: {PatientsTreated}";
 
-    protected static void Check(Patient? patient)
+    protected static void Check(Patient? patient) //
     {
         if (patient == null) throw new ArgumentNullException(nameof(patient));
     }
-}
+} 
