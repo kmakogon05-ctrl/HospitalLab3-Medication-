@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Аптека клінічної лікарні — Вітрина препаратів</title>
+<style>
+  :root {
+    --primary: #059669;
+    --primary-dark: #065f46;
+    --primary-light: #10b981;
+    --primary-soft: #d1fae5;
+    --accent: #0369a1;
+    --accent-soft: #e0f2fe;
+    --danger: #be123c;
+    --danger-soft: #ffe4e6;
+    --warning: #b45309;
+    --warning-soft: #fef3c7;
+    --bg: #eef2f6;
+    --surface: #ffffff;
+    --text: #0f172a;
+    --muted: #64748b;
+    --border: #dce4ee;
+    --shadow-md: 0 10px 25px -5px rgba(15, 23, 42, 0.08);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background:
+      radial-gradient(circle at 12% 0%, rgba(16, 185, 129, 0.11) 0%, transparent 42%),
+      radial-gradient(circle at 88% 8%, rgba(14, 165, 233, 0.09) 0%, transparent 40%),
+      var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding-bottom: 64px;
+  }
+
+  .topbar {
+    background: linear-gradient(120deg, #064e3b 0%, #059669 60%, #0284c7 100%);
+    color: #fff;
+    padding: 32px 24px 64px;
+    box-shadow: 0 16px 32px -10px rgba(6, 78, 59, 0.35);
+  }
+
+  .topbar-inner {
+    max-width: 1180px;
+    margin: 0 auto;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+  }
+
+  .nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255, 255, 255, 0.16);
+    border: 1px solid rgba(255, 255, 255, 0.32);
+    color: #fff;
+    text-decoration: none;
+    padding: 10px 18px;
+    border-radius: 12px;
+    font-weight: 700;
+    font-size: 14px;
+    backdrop-filter: blur(8px);
+    transition: all 0.2s ease;
+  }
+
+  .nav-link:hover {
+    background: rgba(255, 255, 255, 0.28);
+    transform: translateY(-1px);
+  }
+
+  h1 {
+    margin: 0 0 6px;
+    font-size: clamp(24px, 3.8vw, 34px);
+    font-weight: 800;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .rx-badge {
+    background: #fff;
+    color: var(--primary);
+    padding: 4px 12px;
+    border-radius: 10px;
+    font-size: 20px;
+    font-weight: 900;
+  }
+
+  .subtitle {
+    margin: 0;
+    font-size: 14.5px;
+    color: rgba(255, 255, 255, 0.9);
+  }
+
+  .container {
+    max-width: 1180px;
+    margin: -38px auto 0;
+    padding: 0 20px;
+  }
+
+  .buyer-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    padding: 18px 22px;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 22px;
+  }
+
+  .buyer-field {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex: 1;
+    min-width: 260px;
+  }
+
+  .buyer-field label {
+    font-weight: 700;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+
+  .buyer-field input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #f8fafc;
+  }
+
+  .buyer-field input:focus {
+    outline: none;
+    background: #fff;
+    border-color: var(--primary-light);
+    box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
+  }
+
+  .search-box {
+    min-width: 220px;
+  }
+
+  .search-box input {
+    width: 100%;
+    padding: 10px 14px;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+    font-size: 14px;
+    background: #f8fafc;
+  }
+
+  #message {
+    white-space: pre-wrap;
+    padding: 15px 20px;
+    border-radius: 14px;
+    background: #ecfdf5;
+    color: #065f46;
+    border: 1px solid #a7f3d0;
+    border-left: 6px solid #10b981;
+    font-weight: 600;
+    font-size: 14px;
+    margin-bottom: 22px;
+    box-shadow: var(--shadow-md);
+  }
+
+  #message:empty { display: none; }
+
+  #message.error {
+    background: #fff1f2;
+    color: #9f1239;
+    border-color: #fecdd3;
+    border-left-color: var(--danger);
+  }
+
+  .meds-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(265px, 1fr));
+    gap: 20px;
+    margin-bottom: 32px;
+  }
+
+  .med-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    overflow: hidden;
+    box-shadow: var(--shadow-md);
+    display: flex;
+    flex-direction: column;
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+  }
+
+  .med-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 18px 34px -8px rgba(15, 23, 42, 0.14);
+  }
+
+  .med-visual {
+    height: 138px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    padding: 16px;
+  }
+
+  .med-category {
+    position: absolute;
+    top: 12px;
+    left: 12px;
+    background: rgba(255, 255, 255, 0.92);
+    color: var(--text);
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .stock-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+  }
+
+  .stock-badge.low {
+    background: var(--warning-soft);
+    color: var(--warning);
+  }
+
+  .stock-badge.out {
+    background: var(--danger-soft);
+    color: var(--danger);
+  }
+
+  .med-body {
+    padding: 18px 20px 20px;
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+  }
+
+  .med-name {
+    font-size: 17px;
+    font-weight: 800;
+    margin: 0 0 6px;
+    color: var(--text);
+  }
+
+  .med-desc {
+    font-size: 13px;
+    color: var(--muted);
+    margin: 0 0 14px;
+    line-height: 1.45;
+  }
+
+  .med-price {
+    font-size: 22px;
+    font-weight: 900;
+    color: var(--primary-dark);
+    margin-top: auto;
+    margin-bottom: 12px;
+  }
+
+  .med-price span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+
+  .buy-row {
+    display: flex;
+    gap: 8px;
+  }
+
+  .buy-row input {
+    width: 68px;
+    padding: 10px;
+    text-align: center;
+    font-weight: 700;
+    border: 1.5px solid var(--border);
+    border-radius: 10px;
+  }
+
+  .buy-row button {
+    flex: 1;
+    background: linear-gradient(135deg, var(--primary) 0%, var(--primary-light) 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font-weight: 700;
+    font-size: 13.5px;
+    cursor: pointer;
+    box-shadow: 0 6px 14px rgba(5, 150, 105, 0.25);
+    transition: all 0.2s ease;
+  }
+
+  .buy-row button:hover:not(:disabled) {
+    filter: brightness(1.05);
+    transform: translateY(-1px);
+  }
+
+  .buy-row button:disabled {
+    background: #cbd5e1;
+    box-shadow: none;
+    cursor: not-allowed;
+  }
+
+  h2 {
+    font-size: 18px;
+    font-weight: 800;
+    margin: 0 0 12px;
+  }
+
+  ul {
+    list-style: none;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-left: 4px solid var(--primary);
+    border-radius: 16px;
+    padding: 8px 18px;
+    margin: 0;
+    max-height: 280px;
+    overflow-y: auto;
+  }
+
+  li {
+    padding: 10px 4px;
+    border-bottom: 1px solid #f1f5f9;
+    font-size: 13.5px;
+    color: #334155;
+  }
+
+  li:last-child { border-bottom: none; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <div>
+      <h1><span class="rx-badge">Rx</span>Аптека міської лікарні</h1>
+      <p class="subtitle">Вітрина сертифікованих лікарських засобів • Миттєве списання зі складу та чек в історії</p>
+    </div>
+    <a class="nav-link" href="index.html">← Повернутися до приймального відділення</a>
+  </div>
+</header>
+
+<main class="container">
+  <div class="buyer-bar">
+    <div class="buyer-field">
+      <label for="buyerInput">ПІБ покупця / пацієнта:</label>
+      <input id="buyerInput" placeholder="Введіть ім'я покупця перед вибором ліків">
+    </div>
+    <div class="search-box">
+      <input id="searchInput" placeholder="Пошук препарату...">
+    </div>
+  </div>
+
+  <div id="message"></div>
+
+  <div id="medsGrid" class="meds-grid"></div>
+
+  <h2>Останні операції аптеки та лікарні</h2>
+  <ul id="history"></ul>
+</main>
+
+<script>
+const $ = id => document.getElementById(id);
+let cachedState = null;
+
+// Графічні стилі та описи для карток препаратів
+const META = {
+  "парацетамол": {
+    cat: "Жарознижувальне",
+    desc: "Таблетки 500 мг №20. Знижує температуру та полегшує головний і м'язовий біль.",
+    bg: "linear-gradient(135deg, #ccfbf1 0%, #99f6e4 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><rect x="14" y="20" width="56" height="44" rx="10" fill="#0f766e"/><rect x="20" y="26" width="44" height="14" rx="4" fill="#ffffff"/><circle cx="30" cy="51" r="5" fill="#5eead4"/><circle cx="42" cy="51" r="5" fill="#5eead4"/><circle cx="54" cy="51" r="5" fill="#5eead4"/></svg>`
+  },
+  "ібупрофен": {
+    cat: "Протизапальне",
+    desc: "Капсули 400 мг №15. Швидка знеболювальна та протизапальна дія.",
+    bg: "linear-gradient(135deg, #e0f2fe 0%, #bae6fd 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><g transform="rotate(-28 42 42)"><rect x="16" y="30" width="52" height="24" rx="12" fill="#0284c7"/><path d="M42 30H56C62.6274 30 68 35.3726 68 42C68 48.6274 62.6274 54 56 54H42V30Z" fill="#ffffff"/></g></svg>`
+  },
+  "кардіомагніл": {
+    cat: "Кардіологія",
+    desc: "Таблетки 75 мг. Профілактика тромбозу та підтримка серцево-судинної системи.",
+    bg: "linear-gradient(135deg, #ffe4e6 0%, #fecdd3 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><rect x="24" y="24" width="36" height="44" rx="8" fill="#be123c"/><rect x="28" y="16" width="28" height="10" rx="3" fill="#ffffff"/><path d="M42 54C42 54 31 46.5 31 39.5C31 36.2 33.6 33.5 36.8 33.5C38.8 33.5 40.7 34.6 42 36.3C43.3 34.6 45.2 33.5 47.2 33.5C50.4 33.5 53 36.2 53 39.5C53 46.5 42 54 42 54Z" fill="#ffffff"/></svg>`
+  },
+  "магній": {
+    cat: "Неврологія",
+    desc: "Магній B6. Підтримка нервової системи, зменшення втоми та нормалізація сну.",
+    bg: "linear-gradient(135deg, #ede9fe 0%, #ddd6fe 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><circle cx="42" cy="42" r="24" fill="#6d28d9"/><text x="42" y="48" text-anchor="middle" fill="#ffffff" font-size="18" font-weight="800" font-family="Segoe UI">Mg+B6</text></svg>`
+  },
+  "нурофен": {
+    cat: "Педіатрія",
+    desc: "Суспензія дитяча зі зручним дозатором від жару та болю.",
+    bg: "linear-gradient(135deg, #fef3c7 0%, #fde68a 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><rect x="27" y="26" width="30" height="42" rx="7" fill="#d97706"/><rect x="32" y="16" width="20" height="10" rx="3" fill="#ffffff"/><rect x="32" y="38" width="20" height="16" rx="3" fill="#ffffff"/></svg>`
+  }
+};
+
+function getMeta(name) {
+  const low = name.toLowerCase();
+  for (const key of Object.keys(META)) {
+    if (low.includes(key)) return META[key];
+  }
+  return {
+    cat: "Препарат",
+    desc: "Сертифікований лікарський засіб з аптечного складу клініки.",
+    bg: "linear-gradient(135deg, #d1fae5 0%, #a7f3d0 100%)",
+    svg: `<svg width="84" height="84" viewBox="0 0 84 84" fill="none"><rect x="20" y="20" width="44" height="44" rx="12" fill="#059669"/><path d="M42 30V54M30 42H54" stroke="#ffffff" stroke-width="6" stroke-linecap="round"/></svg>`
+  };
+}
+
+async function api(url, method, data) {
+  const options = { method, headers: { "Content-Type": "application/json" } };
+  if (data) options.body = JSON.stringify(data);
+  const response = await fetch(url, options);
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(result.error || result.title || "Помилка сервера");
+  return result;
+}
+
+function show(text, isError) {
+  const box = $("message");
+  box.textContent = text;
+  box.className = isError ? "error" : "";
+}
+
+function render(state) {
+  cachedState = state;
+  const query = $("searchInput").value.trim().toLowerCase();
+  const items = (state.pharmacy || []).filter(m => m.name.toLowerCase().includes(query));
+
+  $("medsGrid").replaceChildren(...items.map(m => {
+    const meta = getMeta(m.name);
+    const card = document.createElement("div");
+    card.className = "med-card";
+
+    const visual = document.createElement("div");
+    visual.className = "med-visual";
+    visual.style.background = meta.bg;
+    visual.innerHTML = meta.svg;
+
+    const cat = document.createElement("span");
+    cat.className = "med-category";
+    cat.textContent = meta.cat;
+
+    const stock = document.createElement("span");
+    stock.className = "stock-badge" + (m.stock === 0 ? " out" : m.stock <= 3 ? " low" : "");
+    stock.textContent = m.stock === 0 ? "Немає в наявності" : `Залишок: ${m.stock} шт.`;
+
+    visual.append(cat, stock);
+
+    const body = document.createElement("div");
+    body.className = "med-body";
+
+    const title = document.createElement("h3");
+    title.className = "med-name";
+    title.textContent = m.name;
+
+    const desc = document.createElement("p");
+    desc.className = "med-desc";
+    desc.textContent = meta.desc;
+
+    const price = document.createElement("div");
+    price.className = "med-price";
+    price.innerHTML = `${Number(m.price).toFixed(2)} грн <span>/ уп.</span>`;
+
+    const buyRow = document.createElement("div");
+    buyRow.className = "buy-row";
+
+    const qty = document.createElement("input");
+    qty.type = "number";
+    qty.min = "1";
+    qty.max = String(Math.max(1, m.stock));
+    qty.value = "1";
+    qty.disabled = m.stock === 0;
+
+    const btn = document.createElement("button");
+    btn.textContent = m.stock === 0 ? "Закінчився" : "Придбати";
+    btn.disabled = m.stock === 0;
+    btn.onclick = () => buy(m.name, qty.value);
+
+    buyRow.append(qty, btn);
+    body.append(title, desc, price, buyRow);
+    card.append(visual, body);
+    return card;
+  }));
+
+  const hist = (state.history || []).slice(0, 12);
+  $("history").replaceChildren(...(hist.length ? hist : ["Історія операцій порожня"]).map(t => {
+    const li = document.createElement("li");
+    li.textContent = t;
+    return li;
+  }));
+}
+
+async function buy(medication, quantity) {
+  try {
+    const result = await api("/api/pharmacy/buy", "POST", {
+      buyer: $("buyerInput").value,
+      medication,
+      quantity
+    });
+    show(result.message, false);
+    render(result.state);
+  } catch (e) {
+    show(e.message, true);
+  }
+}
+
+$("searchInput").oninput = () => { if (cachedState) render(cachedState); };
+
+api("/api/state", "GET").then(render).catch(e => show(e.message, true));
+</script>
+</body>
+</html>
