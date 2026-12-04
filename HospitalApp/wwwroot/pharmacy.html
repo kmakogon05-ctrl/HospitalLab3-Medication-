@@ -149,9 +149,7 @@
     box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.16);
   }
 
-  .search-box {
-    min-width: 220px;
-  }
+  .search-box { min-width: 220px; }
 
   .search-box input {
     width: 100%;
@@ -183,6 +181,112 @@
     color: #9f1239;
     border-color: #fecdd3;
     border-left-color: var(--danger);
+  }
+
+  /* Блок активних електронних рецептів */
+  .rx-section {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-top: 4px solid var(--accent);
+    border-radius: 18px;
+    padding: 18px 22px;
+    box-shadow: var(--shadow-md);
+    margin-bottom: 26px;
+  }
+
+  .rx-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    gap: 10px;
+  }
+
+  .rx-header h2 {
+    margin: 0;
+    font-size: 17px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .rx-pill {
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-size: 12px;
+    font-weight: 800;
+    padding: 4px 10px;
+    border-radius: 999px;
+  }
+
+  .rx-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+    gap: 12px;
+  }
+
+  .rx-item {
+    border: 1.5px solid var(--border);
+    border-radius: 14px;
+    padding: 14px 16px;
+    background: #f8fafc;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .rx-item.fulfilled {
+    background: #f0fdf4;
+    border-color: #bbf7d0;
+  }
+
+  .rx-patient {
+    font-weight: 800;
+    font-size: 15px;
+    color: var(--text);
+  }
+
+  .rx-meta {
+    font-size: 13px;
+    color: var(--muted);
+  }
+
+  .rx-med {
+    font-size: 13.5px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .rx-btn {
+    margin-top: 4px;
+    background: linear-gradient(135deg, #0369a1 0%, #0ea5e9 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    padding: 9px 14px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 4px 12px rgba(3, 105, 161, 0.22);
+    transition: all 0.2s ease;
+  }
+
+  .rx-btn:hover:not(:disabled) {
+    filter: brightness(1.06);
+    transform: translateY(-1px);
+  }
+
+  .rx-btn.done {
+    background: var(--primary-soft);
+    color: var(--primary-dark);
+    box-shadow: none;
+    cursor: default;
+  }
+
+  .rx-empty {
+    font-size: 13.5px;
+    color: var(--muted);
+    font-style: italic;
   }
 
   .meds-grid {
@@ -361,7 +465,7 @@
   <div class="topbar-inner">
     <div>
       <h1><span class="rx-badge">Rx</span>Аптека міської лікарні</h1>
-      <p class="subtitle">Вітрина сертифікованих лікарських засобів • Миттєве списання зі складу та чек в історії</p>
+      <p class="subtitle">Електронні рецепти лікарів та вітрина сертифікованих препаратів</p>
     </div>
     <a class="nav-link" href="index.html">← Повернутися до приймального відділення</a>
   </div>
@@ -371,7 +475,7 @@
   <div class="buyer-bar">
     <div class="buyer-field">
       <label for="buyerInput">ПІБ покупця / пацієнта:</label>
-      <input id="buyerInput" placeholder="Введіть ім'я покупця перед вибором ліків">
+      <input id="buyerInput" placeholder="Введіть ім'я покупця або оберіть рецепт нижче">
     </div>
     <div class="search-box">
       <input id="searchInput" placeholder="Пошук препарату...">
@@ -379,6 +483,14 @@
   </div>
 
   <div id="message"></div>
+
+  <section class="rx-section">
+    <div class="rx-header">
+      <h2>Активні електронні рецепти від лікарів</h2>
+      <span class="rx-pill" id="rxCount">0 рецептів</span>
+    </div>
+    <div id="rxList" class="rx-list"></div>
+  </section>
 
   <div id="medsGrid" class="meds-grid"></div>
 
@@ -390,7 +502,20 @@
 const $ = id => document.getElementById(id);
 let cachedState = null;
 
-// Графічні стилі та описи для карток препаратів
+function getFulfilledSet() {
+  try {
+    return new Set(JSON.parse(localStorage.getItem("fulfilled_rx") || "[]"));
+  } catch {
+    return new Set();
+  }
+}
+
+function markFulfilled(rxKey) {
+  const set = getFulfilledSet();
+  set.add(rxKey);
+  localStorage.setItem("fulfilled_rx", JSON.stringify([...set]));
+}
+
 const META = {
   "парацетамол": {
     cat: "Жарознижувальне",
@@ -452,8 +577,113 @@ function show(text, isError) {
   box.className = isError ? "error" : "";
 }
 
+function parsePrescriptions(state) {
+  const pharmacyItems = state.pharmacy || [];
+  const entries = [
+    ...(state.discharged || []),
+    ...(state.history || []).filter(h => h.includes("Амбулаторний прийом:")).map(h => h.replace(/^\[.*?\]\s*Амбулаторний прийом:\s*/, ""))
+  ];
+
+  const recipes = [];
+  const seen = new Set();
+
+  for (const raw of entries) {
+    // Формат: "Ім'я (лікар Прізвище призначив: Ліки)" або "Ім'я (амбулаторно, лікар Прізвище призначив: Ліки)"
+    const match = raw.match(/^(.+?)\s*\((?:амбулаторно,\s*)?лікар\s+(.+?)\s+призначив:\s*(.+?)\)\.?$/i);
+    if (!match) continue;
+
+    const patient = match[1].trim();
+    const doctor = match[2].trim();
+    const rxText = match[3].trim();
+
+    // Шукаємо відповідний препарат на складі аптеки
+    const matchedMed = pharmacyItems.find(m =>
+      rxText.toLowerCase().includes(m.name.toLowerCase()) ||
+      m.name.toLowerCase().includes(rxText.split(",")[0].trim().toLowerCase())
+    );
+
+    const key = `${patient}|${rxText}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+
+    recipes.push({ key, patient, doctor, rxText, matchedMed });
+  }
+
+  return recipes;
+}
+
+function renderPrescriptions(state) {
+  const recipes = parsePrescriptions(state);
+  const fulfilled = getFulfilledSet();
+  $("rxCount").textContent = `${recipes.length} рецептів`;
+
+  if (!recipes.length) {
+    const empty = document.createElement("div");
+    empty.className = "rx-empty";
+    empty.textContent = "Поки немає виписаних рецептів. Випишіть пацієнта на головній сторінці, щоб рецепт з'явився тут.";
+    $("rxList").replaceChildren(empty);
+    return;
+  }
+
+  $("rxList").replaceChildren(...recipes.map(rx => {
+    const isDone = fulfilled.has(rx.key);
+    const item = document.createElement("div");
+    item.className = "rx-item" + (isDone ? " fulfilled" : "");
+
+    const title = document.createElement("div");
+    title.className = "rx-patient";
+    title.textContent = `Пацієнт: ${rx.patient}`;
+
+    const meta = document.createElement("div");
+    meta.className = "rx-meta";
+    meta.textContent = `Призначив лікар: ${rx.doctor}`;
+
+    const med = document.createElement("div");
+    med.className = "rx-med";
+    med.textContent = `Rx: ${rx.rxText}`;
+
+    const btn = document.createElement("button");
+    btn.className = "rx-btn" + (isDone ? " done" : "");
+
+    if (isDone) {
+      btn.textContent = "✓ Рецепт видано в аптеці";
+      btn.disabled = true;
+    } else if (!rx.matchedMed) {
+      btn.textContent = "Препарат не зі складу аптеки";
+      btn.disabled = true;
+    } else if (rx.matchedMed.stock <= 0) {
+      btn.textContent = `Немає на складі (${rx.matchedMed.name})`;
+      btn.disabled = true;
+    } else {
+      btn.textContent = `Отоварити рецепт (${rx.matchedMed.name} — ${Number(rx.matchedMed.price).toFixed(2)} грн)`;
+      btn.onclick = () => fulfillPrescription(rx);
+    }
+
+    item.append(title, meta, med, btn);
+    return item;
+  }));
+}
+
+async function fulfillPrescription(rx) {
+  $("buyerInput").value = rx.patient;
+  try {
+    const result = await api("/api/pharmacy/buy", "POST", {
+      buyer: rx.patient,
+      medication: rx.matchedMed.name,
+      quantity: "1"
+    });
+    markFulfilled(rx.key);
+    show(`Рецепт отоварено!\n${result.message}`, false);
+    render(result.state);
+  } catch (e) {
+    show(e.message, true);
+  }
+}
+
 function render(state) {
   cachedState = state;
+  renderPrescriptions(state);
+
   const query = $("searchInput").value.trim().toLowerCase();
   const items = (state.pharmacy || []).filter(m => m.name.toLowerCase().includes(query));
 
